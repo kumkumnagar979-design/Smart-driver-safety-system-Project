@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Driver Safety System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>🚗 Smart Driver Safety System</h1>
+
+        <div class="dashboard">
+
+            <div class="card">
+                <h2>Distance Sensor</h2>
+                <div class="value" id="distance">0</div>
+                <div class="unit">cm</div>
+            </div>
+
+            <div class="card">
+                <h2>Alcohol Level</h2>
+                <div class="value" id="alcohol">0</div>
+                <div class="unit">MQ3 Value</div>
+            </div>
+
+            <div class="card">
+                <h2>Alert Status</h2>
+                <div id="alert" class="alert-normal">
+                    System Normal
+                </div>
+
+                <div class="status-bar">
+                    <div class="status-fill" id="statusFill"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="footer">
+            IoT Based Smart Driver Safety System Dashboard
+        </div>
+
+    </div>
+
+    <script type="module" src="script.js"></script>
+
+</body>
+
+</html>

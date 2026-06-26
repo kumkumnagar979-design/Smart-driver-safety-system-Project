@@ -1,0 +1,181 @@
+#include <WiFi.h>
+#include <Firebase_ESP_Client.h>
+
+// =========================
+// WiFi Credentials
+// =========================
+#define WIFI_SSID "shivam"
+#define WIFI_PASSWORD "shivam171005"
+
+// =========================
+// Firebase Credentials
+// =========================
+#define API_KEY "AIzaSyApvzizDqEmpTamXmZEEEuNXycds3Ax1ZA"
+#define DATABASE_URL "smart-driver-safety-system-default-rtdb.asia-southeast1.firebasedatabase.app"
+
+// =========================
+// Sensor Pins
+// =========================
+#define TRIG_PIN     5
+#define ECHO_PIN     18
+#define MQ3_PIN      34
+#define LED_PIN      2
+#define BUZZER_PIN   4
+
+// =========================
+// Threshold Values
+// =========================
+const int alcoholThreshold = 1500;
+const int distanceThreshold = 30;
+
+// =========================
+// Firebase Objects
+// =========================
+FirebaseData fbdo;
+FirebaseAuth auth;
+FirebaseConfig config;
+
+bool signupOK = false;
+
+// =========================
+// Setup
+// =========================
+void setup() {
+
+  Serial.begin(115200);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  digitalWrite(LED_PIN, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
+
+  // WiFi Connection
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  Serial.print("Connecting to WiFi");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    Serial.print(".");
+    delay(500);
+  }
+
+  Serial.println("\nWiFi Connected");
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.localIP());
+
+  // Firebase Configuration
+  config.api_key = API_KEY;
+  config.database_url = DATABASE_URL;
+
+  // Anonymous Authentication
+  if (Firebase.signUp(&config, &auth, "", "")) {
+    Serial.println("Firebase SignUp Successful");
+    signupOK = true;
+  }
+  else {
+    Serial.printf("SignUp Failed: %s\n",
+                  config.signer.signupError.message.c_str());
+  }
+
+  Firebase.begin(&config, &auth);
+  Firebase.reconnectWiFi(true);
+
+  Serial.println("Firebase Initialized");
+}
+
+// =========================
+// Main Loop
+// =========================
+void loop() {
+
+  // Ultrasonic Distance Measurement
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+
+  float distance = duration * 0.034 / 2.0;
+
+  // MQ3 Reading
+  int alcoholValue = analogRead(MQ3_PIN);
+
+  // Alert Logic
+  String alertMessage = "System Normal";
+
+  if (distance < distanceThreshold && alcoholValue > alcoholThreshold) {
+
+    alertMessage = "Obstacle & Alcohol Detected";
+
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
+  }
+  else if (distance < distanceThreshold) {
+
+    alertMessage = "Obstacle Detected";
+
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
+  }
+  else if (alcoholValue > alcoholThreshold) {
+
+    alertMessage = "Alcohol Detected";
+
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
+  }
+  else {
+
+    digitalWrite(LED_PIN, LOW);
+    digitalWrite(BUZZER_PIN, LOW);
+  }
+
+  // Serial Monitor Output
+  Serial.print("Distance: ");
+  Serial.print(distance);
+  Serial.print(" cm | Alcohol: ");
+  Serial.print(alcoholValue);
+  Serial.print(" | ");
+  Serial.println(alertMessage);
+
+  // Firebase Upload
+  if (Firebase.ready() && signupOK) {
+
+    bool d1 = Firebase.RTDB.setFloat(
+      &fbdo,
+      "/SensorData/Distance",
+      distance
+    );
+
+    bool d2 = Firebase.RTDB.setInt(
+      &fbdo,
+      "/SensorData/Alcohol",
+      alcoholValue
+    );
+
+    bool d3 = Firebase.RTDB.setString(
+      &fbdo,
+      "/SensorData/Alert",
+      alertMessage
+    );
+
+    if (d1 && d2 && d3) {
+      Serial.println("Data Uploaded Successfully");
+    }
+    else {
+      Serial.print("Firebase Error: ");
+      Serial.println(fbdo.errorReason());
+    }
+  }
+
+  delay(20);
+
+  digitalWrite(BUZZER_PIN, LOW);
+}
